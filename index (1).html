@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+<title>Тип привязанности</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow-x:hidden}
+
+:root{
+  --bg:#0f0e17;
+  --surface:rgba(255,255,255,0.055);
+  --surface2:rgba(255,255,255,0.04);
+  --border:rgba(255,255,255,0.09);
+  --border2:rgba(255,255,255,0.14);
+  --text:#f0eee8;
+  --muted:rgba(240,238,232,0.45);
+  --muted2:rgba(240,238,232,0.28);
+  --sage:#7a9e8a;
+  --sage-light:rgba(122,158,138,0.18);
+  --sage-glow:rgba(122,158,138,0.28);
+  --dust:#b4a89a;
+  --radius:18px;
+  --radius-sm:12px;
+}
+
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  min-height:100dvh;
+}
+
+/* ── BG ── */
+.bg{
+  position:fixed;inset:0;z-index:0;
+  background:radial-gradient(ellipse 80% 60% at 20% 10%,rgba(100,120,100,0.12) 0%,transparent 60%),
+             radial-gradient(ellipse 60% 50% at 80% 80%,rgba(90,100,120,0.10) 0%,transparent 60%),
+             #0f0e17;
+}
+
+/* ── SCREENS ── */
+.screen{display:none;position:relative;z-index:1;min-height:100dvh;padding:24px 16px 100px;flex-direction:column}
+.screen.active{display:flex;animation:fadeUp .28s cubic-bezier(.4,0,.2,1)}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes slideIn{from{opacity:0;transform:translateX(22px)}to{opacity:1;transform:translateX(0)}}
+@keyframes popIn{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:scale(1)}}
+
+/* ══════════════════════════════════
+   WELCOME
+══════════════════════════════════ */
+#s-welcome{align-items:center;justify-content:center;text-align:center;gap:0;padding-top:40px}
+
+.w-glyph{
+  width:88px;height:88px;border-radius:50%;
+  background:radial-gradient(circle at 35% 35%,rgba(180,168,154,.22),rgba(122,158,138,.10));
+  border:1px solid rgba(255,255,255,0.09);
+  display:flex;align-items:center;justify-content:center;
+  font-size:40px;margin-bottom:28px;
+  box-shadow:0 0 40px rgba(122,158,138,.12);
+}
+
+.w-title{
+  font-size:28px;font-weight:700;line-height:1.25;
+  letter-spacing:-.5px;margin-bottom:14px;
+}
+.w-title em{
+  font-style:normal;
+  background:linear-gradient(130deg,#c4b8a8 0%,#8aab96 50%,#9ba8b8 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+
+.w-sub{
+  font-size:15px;color:var(--muted);line-height:1.65;
+  max-width:280px;margin-bottom:36px;
+}
+
+.w-chips{display:flex;gap:8px;margin-bottom:36px;flex-wrap:wrap;justify-content:center}
+.w-chip{
+  padding:6px 14px;border-radius:999px;
+  background:var(--surface);border:1px solid var(--border);
+  font-size:12px;color:var(--muted);
+}
+
+.btn-start{
+  width:100%;max-width:300px;
+  padding:17px;border-radius:999px;
+  background:linear-gradient(135deg,#6b8f7a,#7a8fa0);
+  border:none;color:#fff;font-size:16px;font-weight:600;
+  cursor:pointer;
+  box-shadow:0 8px 32px rgba(107,143,122,.3);
+  transition:transform .12s,box-shadow .12s;
+  letter-spacing:.01em;
+}
+.btn-start:active{transform:scale(.97);box-shadow:0 4px 16px rgba(107,143,122,.2)}
+
+/* ══════════════════════════════════
+   QUIZ
+══════════════════════════════════ */
+#s-quiz{gap:20px;padding-top:20px}
+
+/* progress */
+.prog-wrap{display:flex;align-items:center;gap:12px}
+.prog-track{flex:1;height:3px;background:var(--surface2);border-radius:2px;overflow:hidden}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--sage),#9ba8b8);border-radius:2px;transition:width .4s cubic-bezier(.4,0,.2,1)}
+.prog-label{font-size:12px;color:var(--muted2);white-space:nowrap;font-weight:500}
+
+/* scale badge */
+.scale-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:5px 12px;border-radius:999px;
+  background:var(--surface);border:1px solid var(--border);
+  font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;
+  color:var(--muted);
+}
+.scale-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+
+/* question card */
+.q-card{
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:22px 18px 18px;
+  animation:slideIn .22s cubic-bezier(.4,0,.2,1);
+}
+.q-text{font-size:17px;font-weight:600;line-height:1.5;color:var(--text)}
+
+/* likert */
+.likert{display:flex;flex-direction:column;gap:9px;margin-top:18px}
+
+.lk-btn{
+  display:flex;align-items:center;gap:12px;
+  width:100%;text-align:left;
+  background:var(--surface2);
+  border:1.5px solid var(--border);
+  border-radius:var(--radius-sm);
+  padding:13px 14px;
+  cursor:pointer;transition:all .13s;
+}
+.lk-btn:active{transform:scale(.985)}
+.lk-btn.selected{border-color:var(--sage);background:var(--sage-light)}
+
+.lk-num{
+  flex-shrink:0;width:28px;height:28px;border-radius:8px;
+  background:rgba(255,255,255,0.07);border:1px solid var(--border2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:700;color:var(--muted);
+  transition:all .13s;
+}
+.lk-btn.selected .lk-num{background:var(--sage);border-color:var(--sage);color:#fff}
+
+.lk-text{font-size:14px;line-height:1.35;color:var(--text)}
+
+/* nav */
+.quiz-nav{display:flex;justify-content:space-between;align-items:center}
+
+.btn-nav{
+  padding:11px 20px;border-radius:999px;
+  border:1.5px solid var(--border2);background:var(--surface);
+  color:var(--text);font-size:14px;font-weight:500;cursor:pointer;
+  transition:all .13s;
+}
+.btn-nav:disabled{opacity:.28;cursor:not-allowed}
+.btn-nav:not(:disabled):active{transform:scale(.96)}
+
+.btn-finish{
+  padding:12px 22px;border-radius:999px;
+  background:linear-gradient(135deg,#6b8f7a,#7a8fa0);
+  border:none;color:#fff;font-size:14px;font-weight:600;cursor:pointer;
+  box-shadow:0 4px 18px rgba(107,143,122,.3);
+  transition:all .13s;
+}
+.btn-finish:active{transform:scale(.96)}
+
+.nav-count{font-size:13px;color:var(--muted2)}
+
+/* dots */
+.q-dots{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;padding:0 4px}
+.dot{
+  width:7px;height:7px;border-radius:50%;
+  background:var(--surface2);border:1px solid var(--border);
+  cursor:pointer;transition:all .2s;padding:0;flex-shrink:0;
+}
+.dot.done{background:var(--sage-glow);border-color:var(--sage)}
+.dot.active{background:var(--sage);border-color:var(--sage);width:14px;border-radius:4px}
+
+/* ══════════════════════════════════
+   RESULTS
+══════════════════════════════════ */
+#s-result{gap:16px}
+
+.res-hero{
+  padding:28px 20px 24px;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);text-align:center;
+}
+
+.res-emoji{
+  width:78px;height:78px;border-radius:50%;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-size:34px;margin-bottom:16px;
+  animation:popIn .35s cubic-bezier(.34,1.56,.64,1);
+}
+
+.res-tag{
+  display:inline-block;padding:4px 12px;border-radius:999px;
+  font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+  margin-bottom:10px;
+}
+.res-name{font-size:23px;font-weight:700;margin-bottom:10px;letter-spacing:-.3px}
+.res-short{font-size:14px;color:var(--muted);line-height:1.65}
+
+.res-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);padding:18px;
+}
+.res-card-title{
+  font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;
+  color:var(--muted2);margin-bottom:14px;
+}
+
+/* scales */
+.scale-row{margin-bottom:13px}
+.scale-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px}
+.scale-name{font-size:13px;font-weight:500;color:var(--text)}
+.scale-val{font-size:13px;font-weight:600}
+.scale-lv{font-size:11px;color:var(--muted);font-weight:400;margin-left:4px}
+.scale-track{height:5px;background:var(--surface2);border-radius:3px;overflow:hidden}
+.scale-fill{height:100%;border-radius:3px;transition:width .7s cubic-bezier(.4,0,.2,1)}
+.scale-desc{font-size:11px;color:var(--muted2);margin-top:3px;line-height:1.4}
+
+/* insights */
+.insight{
+  display:flex;gap:10px;align-items:flex-start;
+  padding:11px 12px;border-radius:var(--radius-sm);
+  background:var(--surface2);border:1px solid var(--border);
+  margin-bottom:8px;
+}
+.insight-icon{font-size:15px;flex-shrink:0;margin-top:1px}
+.insight-text{font-size:13px;line-height:1.55;color:var(--text)}
+
+/* tips */
+.tip{display:flex;gap:12px;align-items:flex-start;margin-bottom:11px}
+.tip-n{
+  width:22px;height:22px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;margin-top:1px;
+}
+.tip-text{font-size:14px;line-height:1.55;color:var(--text)}
+
+/* method note */
+.method-note{
+  background:var(--surface2);border-radius:var(--radius-sm);
+  padding:12px 14px;
+}
+.method-note p{font-size:12px;line-height:1.6;color:var(--muted2)}
+.method-note strong{color:var(--muted);font-weight:600}
+
+/* actions */
+.res-actions{display:flex;flex-direction:column;gap:10px;padding-bottom:8px}
+.btn-restart{
+  width:100%;padding:15px;border-radius:999px;
+  border:1.5px solid var(--border2);background:var(--surface);
+  color:var(--muted);font-size:15px;font-weight:500;cursor:pointer;
+  transition:all .13s;
+}
+.btn-restart:active{transform:scale(.97);color:var(--text)}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+
+<!-- ══ WELCOME ══ -->
+<div id="s-welcome" class="screen active">
+  <div class="w-glyph">🌿</div>
+  <h1 class="w-title">Твой <em>тип привязанности</em></h1>
+  <p class="w-sub">Узнай, как ты выстраиваешь близость — и что это значит для твоих отношений</p>
+  <div class="w-chips">
+    <span class="w-chip">📋 40 вопросов</span>
+    <span class="w-chip">⏱ 5–7 минут</span>
+    <span class="w-chip">🔬 ECR-R · ASQ</span>
+    <span class="w-chip">🔒 Анонимно</span>
+  </div>
+  <button class="btn-start" onclick="startQuiz()">Начать тест</button>
+</div>
+
+<!-- ══ QUIZ ══ -->
+<div id="s-quiz" class="screen">
+  <div class="prog-wrap">
+    <div class="prog-track"><div class="prog-fill" id="prog-fill"></div></div>
+    <span class="prog-label" id="prog-label">1 / 40</span>
+  </div>
+
+  <div><span class="scale-badge"><span class="scale-dot" id="scale-dot"></span><span id="scale-name">Тревожность</span></span></div>
+
+  <div class="q-card" id="q-card">
+    <p class="q-text" id="q-text"></p>
+    <div class="likert" id="likert"></div>
+  </div>
+
+  <div class="quiz-nav">
+    <button class="btn-nav" id="btn-prev" onclick="go(-1)" disabled>← Назад</button>
+    <span class="nav-count" id="nav-count"></span>
+    <button class="btn-nav" id="btn-next" onclick="go(1)" disabled>Далее →</button>
+    <button class="btn-finish" id="btn-finish" onclick="finish()" style="display:none">Результат →</button>
+  </div>
+
+  <div class="q-dots" id="q-dots"></div>
+</div>
+
+<!-- ══ RESULT ══ -->
+<div id="s-result" class="screen">
+  <div class="res-hero">
+    <div class="res-emoji" id="r-emoji"></div>
+    <div class="res-tag" id="r-tag"></div>
+    <div class="res-name" id="r-name"></div>
+    <div class="res-short" id="r-short"></div>
+  </div>
+
+  <div class="res-card">
+    <div class="res-card-title">Результаты по шкалам</div>
+    <div id="r-scales"></div>
+  </div>
+
+  <div class="res-card" id="r-insights-wrap" style="display:none">
+    <div class="res-card-title">Ключевые особенности профиля</div>
+    <div id="r-insights"></div>
+  </div>
+
+  <div class="res-card">
+    <div class="res-card-title" id="r-desc-title"></div>
+    <p style="font-size:15px;line-height:1.65;color:var(--text)" id="r-desc"></p>
+  </div>
+
+  <div class="res-card">
+    <div class="res-card-title">Рекомендации</div>
+    <div id="r-tips"></div>
+  </div>
+
+  <div class="method-note">
+    <p>Тест основан на методиках <strong>ECR-R</strong> (Brennan, Clark &amp; Shaver) и <strong>ASQ</strong> (Feeney, Noller &amp; Hanrahan). Результат носит ориентировочный характер. Для точной диагностики рекомендуется консультация психолога.</p>
+  </div>
+
+  <div class="res-actions">
+    <button class="btn-restart" onclick="restart()">Пройти заново</button>
+  </div>
+</div>
+
+<script>
+/* ─── Telegram ─── */
+const tg=window.Telegram?.WebApp;
+if(tg){tg.ready();tg.expand();}
+const h=(t)=>{try{tg?.HapticFeedback?.impactOccurred(t||'light')}catch(e){}};
+const hn=(t)=>{try{tg?.HapticFeedback?.notificationOccurred(t||'success')}catch(e){}};
+
+/* ─── UI: Screens ─── */
+const LIKERT=['Полностью не согласен','Не согласен','Нейтрально','Согласен','Полностью согласен'];
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById('s-'+id).classList.add('active');window.scrollTo(0,0);}
+
+/* ═══════════════════════════════════════════════════════════
+   DATA
+═══════════════════════════════════════════════════════════ */
+const SCALE={
+  ANX:{label:'Тревожность',            color:'#c4917a',desc:'Страх отвержения и потери партнёра',          rev:false},
+  AVO:{label:'Избегание',              color:'#8a9bb8',desc:'Дискомфорт от эмоциональной близости',        rev:false},
+  SEC:{label:'Уверенность',            color:'#7a9e8a',desc:'Доверие и комфорт в отношениях',              rev:true},
+  APP:{label:'Потребность в одобрении',color:'#b8909a',desc:'Зависимость от оценки партнёра',              rev:false},
+  PRE:{label:'Поглощённость',          color:'#b8a87a',desc:'Навязчивые мысли об отношениях',              rev:false},
+  DIS:{label:'Дискомфорт от близости', color:'#7a9ab8',desc:'Эмоциональная и физическая дистанция',       rev:false},
+  REL:{label:'Вторичность отношений',  color:'#9a9a9a',desc:'Приоритет достижений над отношениями',        rev:false},
+};
+const SK=['ANX','AVO','SEC','APP','PRE','DIS','REL'];
+
+const TYPES={
+  secure:  {emoji:'🌿',color:'#7a9e8a',name:'Надёжный тип',       short:'Ты чувствуешь себя комфортно в близости и в самостоятельности.'},
+  anxious: {emoji:'🌊',color:'#c4917a',name:'Тревожный тип',       short:'Тебе важна близость, но ты постоянно сомневаешься в чувствах партнёра.'},
+  avoidant:{emoji:'🏔',color:'#8a9bb8',name:'Избегающий тип',      short:'Ты ценишь независимость и дискомфортно чувствуешь себя при тесной близости.'},
+  fearful: {emoji:'🌪',color:'#b8909a',name:'Тревожно-избегающий', short:'Ты одновременно хочешь близости и боишься её.'},
+};
+
+const QS=[
+  {t:'Я боюсь, что мой партнёр разлюбит меня.',s:'ANX'},
+  {t:'Я часто переживаю, что партнёр захочет расстаться.',s:'ANX'},
+  {t:'Мне тревожно, когда партнёр проводит время без меня.',s:'ANX'},
+  {t:'Я беспокоюсь, что партнёр заботится обо мне меньше, чем я о нём.',s:'ANX'},
+  {t:'Когда партнёр недоступен, я думаю, что что-то не так.',s:'ANX'},
+  {t:'Мысль о том, что партнёр может уйти, вызывает сильную тревогу.',s:'ANX'},
+  {t:'Мне нужно часто убеждаться, что партнёр меня любит.',s:'ANX'},
+  {t:'Я расстраиваюсь, если партнёр не уделяет мне достаточно внимания.',s:'ANX'},
+  {t:'Я боюсь оказаться брошенным(-ой) в самый неожиданный момент.',s:'ANX'},
+  {t:'Мне трудно успокоиться, если между нами возникает напряжение.',s:'ANX'},
+  {t:'Я слежу за поведением партнёра в поисках признаков потери интереса.',s:'ANX'},
+  {t:'Мне некомфортно, когда партнёр хочет быть очень близким эмоционально.',s:'AVO'},
+  {t:'Мне трудно позволить партнёру полностью узнать меня.',s:'AVO'},
+  {t:'Я предпочитаю не делиться с партнёром своими переживаниями.',s:'AVO'},
+  {t:'Мне неприятно, когда партнёр обращается ко мне за поддержкой.',s:'AVO'},
+  {t:'Я стараюсь сохранять независимость даже в близких отношениях.',s:'AVO'},
+  {t:'Когда партнёр слишком приближается, я инстинктивно отдаляюсь.',s:'AVO'},
+  {t:'Просить партнёра о помощи кажется мне признаком слабости.',s:'AVO'},
+  {t:'Я чувствую, что лучше ни от кого не зависеть, включая партнёра.',s:'AVO'},
+  {t:'Полная эмоциональная открытость с партнёром вызывает дискомфорт.',s:'AVO'},
+  {t:'Меня раздражает, когда партнёр хочет слишком много времени вместе.',s:'AVO'},
+  {t:'Мне легче справляться с проблемами самому, чем обсуждать их с партнёром.',s:'AVO'},
+  {t:'Я уверен(-а), что партнёр будет рядом, когда мне это нужно.',s:'SEC'},
+  {t:'Мне легко доверять партнёру и близким людям.',s:'SEC'},
+  {t:'Я чувствую себя ценным(-ой) и любимым(-ой) в своих отношениях.',s:'SEC'},
+  {t:'Я верю, что близкие отношения приносят мне пользу и радость.',s:'SEC'},
+  {t:'Я спокойно отношусь к временной разлуке, зная, что всё в порядке.',s:'SEC'},
+  {t:'Мне важно, чтобы партнёр и окружающие меня одобряли.',s:'APP'},
+  {t:'Я чувствую себя неуверенно, если партнёр критикует меня.',s:'APP'},
+  {t:'Мне трудно успокоиться, не зная, как партнёр ко мне относится.',s:'APP'},
+  {t:'Я часто меняю поведение, чтобы понравиться партнёру.',s:'APP'},
+  {t:'Оценка партнёра значит для меня очень много — возможно, слишком.',s:'APP'},
+  {t:'Я часто думаю об отношениях, даже когда занят(-а) другими делами.',s:'PRE'},
+  {t:'Меня навязчиво беспокоит, всё ли хорошо в наших отношениях.',s:'PRE'},
+  {t:'Я трачу много сил на анализ того, что происходит между нами.',s:'PRE'},
+  {t:'Мысли об отношениях мешают мне сосредоточиться на работе или учёбе.',s:'PRE'},
+  {t:'Мне некомфортно, когда кто-то знает обо мне слишком много.',s:'DIS'},
+  {t:'Я предпочитаю держать людей — в том числе партнёра — на дистанции.',s:'DIS'},
+  {t:'Полное доверие к другому человеку кажется мне рискованным.',s:'DIS'},
+  {t:'Мои карьера и достижения важнее для меня, чем отношения.',s:'REL'},
+];
+
+let cur=0;
+const ANS=new Array(QS.length).fill(null);
+
+/* ═══════════════════════════════════════════════════════════
+   QUIZ  UI
+═══════════════════════════════════════════════════════════ */
+function startQuiz(){
+  h('medium');cur=0;ANS.fill(null);
+  if(tg?.BackButton){tg.BackButton.show();tg.BackButton.onClick(handleBack);}
+  render();show('quiz');
+}
+function handleBack(){
+  if(cur>0){h('light');cur--;render();}
+  else{tg?.BackButton?.hide();show('welcome');}
+}
+function render(){
+  const q=QS[cur],sc=SCALE[q.s],total=QS.length,done=ANS.filter(a=>a!==null).length;
+  document.getElementById('prog-fill').style.width=((cur+1)/total*100).toFixed(1)+'%';
+  document.getElementById('prog-label').textContent=(cur+1)+' / '+total;
+  document.getElementById('scale-dot').style.background=sc.color;
+  document.getElementById('scale-name').textContent=sc.label;
+  document.getElementById('q-text').textContent=q.t;
+
+  const li=document.getElementById('likert');li.innerHTML='';
+  LIKERT.forEach((lbl,i)=>{
+    const v=i+1,sel=ANS[cur]===v,btn=document.createElement('button');
+    btn.className='lk-btn'+(sel?' selected':'');
+    btn.innerHTML=`<span class="lk-num">${v}</span><span class="lk-text">${lbl}</span>`;
+    if(sel){btn.style.borderColor=sc.color;btn.querySelector('.lk-num').style.background=sc.color;btn.querySelector('.lk-num').style.borderColor=sc.color;}
+    btn.onclick=()=>pick(v);
+    li.appendChild(btn);
+  });
+
+  const isLast=cur===total-1,allDone=done===total;
+  document.getElementById('btn-prev').disabled=cur===0;
+  document.getElementById('btn-next').style.display=(isLast&&allDone)?'none':'';
+  document.getElementById('btn-next').disabled=ANS[cur]===null||isLast;
+  document.getElementById('btn-finish').style.display=(isLast&&allDone)?'':'none';
+  document.getElementById('nav-count').textContent=done+' / '+total+' отвечено';
+
+  const dotsEl=document.getElementById('q-dots');dotsEl.innerHTML='';
+  for(let i=0;i<total;i++){
+    const d=document.createElement('button');
+    d.className='dot'+(i===cur?' active':ANS[i]!==null?' done':'');
+    d.onclick=()=>{cur=i;render();};
+    dotsEl.appendChild(d);
+  }
+}
+function pick(v){
+  h('light');ANS[cur]=v;render();
+  if(cur<QS.length-1)setTimeout(()=>{cur++;render();},320);
+}
+function go(dir){
+  if(dir===-1&&cur>0){h('light');cur--;render();}
+  else if(dir===1&&cur<QS.length-1){h('light');cur++;render();}
+}
+function finish(){
+  if(ANS.filter(a=>a===null).length>0){cur=ANS.findIndex(a=>a===null);render();return;}
+  hn('success');tg?.BackButton?.hide();buildResult();
+}
+
+/* ═══════════════════════════════════════════════════════════
+   SCORING ENGINE
+   ───────────────────────────────────────────────────────────
+   Этап 1  RAW — среднее арифметическое по шкале
+   Этап 2  NORM — клиническая нормализация [0–1]
+   Этап 3  STD — стандартное отклонение (мера согласованности)
+   Этап 4  VECTOR DISTANCE — взвешенное евклидово расстояние
+           от профиля пользователя до 4 эталонных векторов
+   Этап 5  SOFTMAX T=1.8 → вероятности типов
+   Этап 6  ENTROPY → чёткость профиля
+   Этап 7  SUBTYPE — 12 субтипов по вторичным шкалам
+   Этап 8  PERSONAL TEXT — до 12 динамических предложений
+═══════════════════════════════════════════════════════════ */
+
+/* ── Этап 1: Raw ── */
+function rawAvg(key){
+  const vals=QS.map((q,i)=>q.s===key?ANS[i]:null).filter(v=>v!==null);
+  return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:3;
+}
+
+/* ── Этап 2: Нормализация ── */
+// Клинические граничные значения ECR-R: low=1.5, high=4.5
+function norm(v){return(Math.max(1.5,Math.min(4.5,v))-1.5)/3.0;}
+function inv(v){return 1-v;}
+
+/* ── Этап 3: Стандартное отклонение по шкале ── */
+function scaleStd(key){
+  const vals=QS.map((q,i)=>q.s===key?ANS[i]:null).filter(v=>v!==null);
+  if(vals.length<2)return 0;
+  const m=vals.reduce((a,b)=>a+b,0)/vals.length;
+  return Math.sqrt(vals.reduce((s,v)=>s+(v-m)**2,0)/vals.length);
+}
+// Средняя согласованность по всем шкалам: ниже SD → ответы ровнее
+function avgConsistency(){
+  const stds=SK.map(k=>scaleStd(k));
+  return stds.reduce((a,b)=>a+b,0)/stds.length; // 0 = идеально последователен
+}
+
+/* ── Этап 4: Эталонные векторы типов ──
+   Порядок: [ANX, AVO, SEC_inv, APP, PRE, DIS, REL]
+   Источник: факторные нагрузки ECR-R (Brennan 1998) и ASQ (Feeney 1994).
+   Значения — нормализованные ожидаемые уровни (0=min, 1=max).
+*/
+const TYPE_VECTORS={
+  //           ANX   AVO  SEC_inv APP   PRE   DIS   REL
+  secure:  [0.08, 0.10,  0.05,  0.18, 0.12, 0.12, 0.18],
+  anxious: [0.83, 0.22,  0.60,  0.78, 0.80, 0.28, 0.18],
+  avoidant:[0.17, 0.86,  0.65,  0.22, 0.18, 0.78, 0.72],
+  fearful: [0.72, 0.74,  0.80,  0.58, 0.56, 0.70, 0.38],
+};
+
+// Диагностические веса (ANX и AVO — первичные маркеры ECR-R)
+const W={ANX:0.28,AVO:0.26,SEC:0.18,APP:0.10,PRE:0.08,DIS:0.07,REL:0.03};
+
+function weightedDist(userVec,typeVec){
+  return Math.sqrt(SK.map((k,i)=>W[k]*(userVec[i]-typeVec[i])**2).reduce((a,b)=>a+b,0));
+}
+
+/* ── Этап 5: Softmax по инвертированным расстояниям ── */
+function softmax(dists,T=1.8){
+  const keys=Object.keys(dists);
+  const scores={};keys.forEach(k=>scores[k]=-dists[k]/T);
+  const mx=Math.max(...Object.values(scores));
+  const exps={};let sum=0;
+  keys.forEach(k=>{exps[k]=Math.exp(scores[k]-mx);sum+=exps[k];});
+  const probs={};keys.forEach(k=>probs[k]=exps[k]/sum);
+  return probs;
+}
+
+/* ── Этап 6: Энтропия → чёткость профиля ── */
+function calcClarity(probs){
+  const maxH=Math.log(4);
+  const H=-Object.values(probs).reduce((s,p)=>s+(p>0?p*Math.log(p):0),0);
+  const c=1-H/maxH;  // 0=полный хаос, 1=абсолютная ясность
+  return{
+    value:c,
+    level:c>0.55?'выраженный':c>0.35?'умеренный':'размытый',
+    label:c>0.55?'Профиль чёткий':c>0.35?'Умеренно выражен':'Смешанный профиль',
+  };
+}
+
+/* ── Этап 7: Субтипы ── */
+const SUBTYPES={
+  secure:{
+    optimal:  {label:'Стабильно-надёжный',     test:s=>s.ANX<2&&s.AVO<2&&s.SEC>=4.2},
+    resilient:{label:'Надёжный с ресурсом',     test:s=>s.SEC>=4&&s.APP<3&&s.PRE<3},
+    mild:     {label:'Надёжный (умеренный)',    test:s=>true},
+  },
+  anxious:{
+    preoccupied:{label:'Поглощённо-тревожный', test:s=>s.PRE>=3.8&&s.ANX>=3.8},
+    approval:   {label:'Тревожно-зависимый',   test:s=>s.APP>=4.0&&s.ANX>=3.5},
+    core:       {label:'Тревожный',            test:s=>true},
+  },
+  avoidant:{
+    dismissing:{label:'Отвергающий-избегающий',test:s=>s.AVO>=4&&s.REL>=3.5},
+    detached:  {label:'Дистанцированный',       test:s=>s.DIS>=4&&s.AVO>=3.5},
+    core:      {label:'Избегающий',            test:s=>true},
+  },
+  fearful:{
+    chaotic:   {label:'Дезорганизованный',      test:s=>s.ANX>=4&&s.AVO>=4},
+    ambivalent:{label:'Амбивалентный',          test:s=>Math.abs(s.ANX-s.AVO)<0.6&&s.ANX>=3.2},
+    core:      {label:'Тревожно-избегающий',   test:s=>true},
+  },
+};
+function getSubtype(typeKey,scores){
+  const group=SUBTYPES[typeKey];
+  for(const[,v]of Object.entries(group)){if(v.test(scores))return v.label;}
+  return TYPES[typeKey].name;
+}
+
+/* ── Этап 8: Генератор персонального текста ── */
+
+/* --- Блок A: ядро типа + интенсивность --- */
+function blockA(typeKey,s){
+  const {ANX,AVO,SEC}=s;
+  if(typeKey==='secure'){
+    if(ANX<1.8&&AVO<1.8&&SEC>=4.3)
+      return`Твои ответы рисуют очень стабильный надёжный профиль — тревога и избегание минимальны, уверенность в партнёре высокая. Это редкий результат, означающий сформированную базовую безопасность.`;
+    if(ANX<2.2&&AVO<2.5&&SEC>=3.8)
+      return`Ты демонстрируешь надёжный тип привязанности: умеешь опираться на партнёра, не теряя автономии, и открываешься, не боясь последствий.`;
+    return`Твой профиль в целом надёжный, хотя со слабыми точками — небольшая тревожность или чуть меньше уверенности, чем в «идеальном» надёжном типе. Это нормально и характерно для большинства людей.`;
+  }
+  if(typeKey==='anxious'){
+    if(ANX>=4.3)
+      return`Тревожность в твоих ответах очень высокая — ${ANX.toFixed(1)}/5. Страх потери и отвержения занимает огромное место в отношениях, вероятно, поглощая много эмоциональных сил.`;
+    if(ANX>=3.6)
+      return`Тревожность заметно выражена — ${ANX.toFixed(1)}/5. Ты часто сомневаешься в стабильности отношений и ищешь подтверждений любви даже тогда, когда всё в порядке.`;
+    if(ANX>=3.0)
+      return`Тревожный тип присутствует в умеренной форме — ${ANX.toFixed(1)}/5. Иногда ты переживаешь о чувствах партнёра больше, чем ситуация объективно требует.`;
+    return`Тревожность у тебя на нижнем крае тревожного диапазона — ${ANX.toFixed(1)}/5. Профиль скорее «умеренно тревожный», с хорошим потенциалом для стабилизации.`;
+  }
+  if(typeKey==='avoidant'){
+    if(AVO>=4.3)
+      return`Избегание выражено очень сильно — ${AVO.toFixed(1)}/5. Эмоциональная дистанция стала привычным состоянием: близость воспринимается как угроза автономии.`;
+    if(AVO>=3.6)
+      return`Склонность к дистанции в отношениях заметна — ${AVO.toFixed(1)}/5. Ты ценишь независимость выше близости и часто сдерживаешь себя, даже когда хочется открыться.`;
+    if(AVO>=3.0)
+      return`Избегающий паттерн умеренный — ${AVO.toFixed(1)}/5. Ты предпочитаешь сохранять личное пространство, хотя в целом к близости открыт(-а).`;
+    return`Избегание на нижнем крае диапазона — ${AVO.toFixed(1)}/5. Это мягкий избегающий профиль, ближе к пограничному с надёжным типом.`;
+  }
+  // fearful
+  if(ANX>=4&&AVO>=4)
+    return`Твой профиль показывает острое противоречие: очень высокая тревожность (${ANX.toFixed(1)}/5) сочетается с сильным избеганием (${AVO.toFixed(1)}/5). Это дезорганизованный паттерн — желание близости и страх перед ней существуют одновременно.`;
+  if(ANX>=3.5&&AVO>=3.5)
+    return`Тревожность ${ANX.toFixed(1)}/5 и избегание ${AVO.toFixed(1)}/5 — оба измерения выражены. Ты одновременно тянешься к близости и отталкиваешь её, что создаёт внутреннее напряжение.`;
+  return`Тревожность (${ANX.toFixed(1)}/5) и избегание (${AVO.toFixed(1)}/5) — оба умеренно выражены. Желание близости и страх уязвимости сосуществуют, но с меньшей интенсивностью.`;
+}
+
+/* --- Блок B: уверенность SEC --- */
+function blockB(typeKey,s){
+  const {SEC}=s;
+  if(typeKey==='secure'){
+    if(SEC>=4.5)return`Уверенность в отношениях очень высокая — ${SEC.toFixed(1)}/5: ты искренне веришь в надёжность близких людей и не нуждаешься в постоянных доказательствах.`;
+    if(SEC>=3.8)return`Уверенность хорошая — ${SEC.toFixed(1)}/5: у тебя есть базовое доверие к партнёру, которое держит тебя в зоне стабильности.`;
+    return`Уверенность — ${SEC.toFixed(1)}/5 — чуть ниже, чем ожидается в надёжном типе. Возможно, ты доверяешь не без усилий.`;
+  }
+  if(SEC>=4.0)return`При этом уровень уверенности достаточно высокий — ${SEC.toFixed(1)}/5. Это важный ресурс: у тебя есть базовое доверие, которое можно развивать как противовес основному паттерну.`;
+  if(SEC>=3.0)return`Уверенность на среднем уровне — ${SEC.toFixed(1)}/5. Ты отчасти веришь, что близкие будут рядом, но эта вера нестабильна.`;
+  if(SEC>=2.0)return`Уверенность заметно снижена — ${SEC.toFixed(1)}/5. Тебе трудно верить в надёжность партнёра, что питает основной тревожный или избегающий паттерн.`;
+  return`Уверенность очень низкая — ${SEC.toFixed(1)}/5. Базовое ощущение «меня не будут любить» или «на других нельзя рассчитывать» — вероятно, глубоко укоренено.`;
+}
+
+/* --- Блок C: потребность в одобрении APP --- */
+function blockC(s){
+  const {APP}=s;
+  if(APP>=4.3)return`Потребность в одобрении очень высокая — ${APP.toFixed(1)}/5. Критика или молчание партнёра воспринимаются болезненно, самооценка сильно зависит от его реакций.`;
+  if(APP>=3.5)return`Потребность в одобрении заметна — ${APP.toFixed(1)}/5. Мнение партнёра весомо для тебя; иногда ты адаптируешь поведение, чтобы избежать его недовольства.`;
+  if(APP>=2.8)return`Потребность в одобрении умеренная — ${APP.toFixed(1)}/5. Тебе небезразлично мнение партнёра, но это не доминирует в поведении.`;
+  if(APP<2.0)return`Потребность в одобрении низкая — ${APP.toFixed(1)}/5. Ты достаточно независим(-а) от чужих оценок — это опора самооценки, не завязанной на партнёре.`;
+  return null; // средний уровень — не добавляем
+}
+
+/* --- Блок D: поглощённость PRE --- */
+function blockD(s){
+  const {PRE}=s;
+  if(PRE>=4.0)return`Поглощённость отношениями высокая — ${PRE.toFixed(1)}/5. Мысли о паре занимают много ментального пространства, иногда мешая сосредоточиться на других сферах жизни.`;
+  if(PRE>=3.3)return`Поглощённость умеренная — ${PRE.toFixed(1)}/5. Анализ отношений занимает тебя сверх среднего, хотя ещё не мешает жить.`;
+  if(PRE<2.0)return`Поглощённость низкая — ${PRE.toFixed(1)}/5: ты редко «залипаешь» мысленно на отношениях, что говорит о здоровой психологической дистанции.`;
+  return null;
+}
+
+/* --- Блок E: дискомфорт от близости DIS --- */
+function blockE(typeKey,s){
+  const {DIS}=s;
+  if(DIS>=4.2)
+    return typeKey==='avoidant'
+      ?`Дискомфорт от близости очень высокий — ${DIS.toFixed(1)}/5. Эмоциональная открытость ощущается как потеря контроля, а не как соединение.`
+      :`Высокий дискомфорт от близости — ${DIS.toFixed(1)}/5 — усиливает основной паттерн: даже с теми, кому доверяешь, открытость даётся с трудом.`;
+  if(DIS>=3.4)return`Дискомфорт от близости заметен — ${DIS.toFixed(1)}/5: полная открытость воспринимается как рискованная или неудобная.`;
+  if(DIS<2.0)return`Дискомфорт от близости низкий — ${DIS.toFixed(1)}/5: ты в целом не боишься, что тебя хорошо узнают.`;
+  return null;
+}
+
+/* --- Блок F: вторичность отношений REL --- */
+function blockF(s){
+  const {REL,AVO}=s;
+  if(REL>=4.0&&AVO>=3.5)return`Достижения и работа стоят выше отношений — ${REL.toFixed(1)}/5. В сочетании с высоким избеганием это часто служит удобным способом не встречаться с уязвимостью в паре.`;
+  if(REL>=4.0)return`Работа и личные цели на высоком приоритете — ${REL.toFixed(1)}/5. Отношения нередко отходят на второй план, что может создавать напряжение с партнёром.`;
+  if(REL<2.0)return`Отношения явно в приоритете над карьерой — ${REL.toFixed(1)}/5: это хорошо согласуется с общей ценностью близости.`;
+  return null;
+}
+
+/* --- Блок G: согласованность ответов --- */
+function blockG(scores){
+  const stds=SK.map(k=>scaleStd(k));
+  const avgStd=stds.reduce((a,b)=>a+b,0)/stds.length;
+  if(avgStd>1.3)return`Отметим: разброс ответов внутри шкал довольно высокий — это говорит о ситуативной непоследовательности или о том, что паттерны проявляются по-разному с разными партнёрами.`;
+  if(avgStd<0.4)return`Ответы очень последовательны внутри каждой шкалы — это повышает надёжность результата.`;
+  return null;
+}
+
+/* --- Блок H: чёткость профиля --- */
+function blockH(clarity,typePct){
+  const sorted=Object.entries(typePct).sort((a,b)=>b[1]-a[1]);
+  const names={secure:'надёжного',anxious:'тревожного',avoidant:'избегающего',fearful:'тревожно-избегающего'};
+  if(clarity.level==='размытый'){
+    return`Профиль смешанный: ${sorted[0][1]}% к ${names[sorted[0][0]]} и ${sorted[1][1]}% к ${names[sorted[1][0]]} типу. Это нормально — большинство людей не вписываются в одну категорию, а сочетают черты нескольких.`;
+  }
+  if(clarity.level==='умеренный'){
+    return`Есть заметное влияние ${names[sorted[1][0]]} типа (${sorted[1][1]}%) — ты не «чистый» случай. Это означает, что поведение в отношениях может варьироваться в зависимости от ситуации и партнёра.`;
+  }
+  return`Профиль чёткий (чёткость ${Math.round(clarity.value*100)}%): доминирующий тип выражен заметно сильнее остальных.`;
+}
+
+/* --- Блок I: специфическая комбинация субтипа --- */
+function blockI(typeKey,subtype,s){
+  const {ANX,AVO,APP,PRE,DIS,REL}=s;
+  if(typeKey==='anxious'){
+    if(subtype==='Поглощённо-тревожный')
+      return`Именно сочетание высокой тревожности (${ANX.toFixed(1)}) и поглощённости (${PRE.toFixed(1)}) формирует твой субтип — «поглощённо-тревожный»: мысли об отношениях навязчивы и тревожны одновременно.`;
+    if(subtype==='Тревожно-зависимый')
+      return`Высокая потребность в одобрении (${APP.toFixed(1)}) в сочетании с тревожностью (${ANX.toFixed(1)}) — это «тревожно-зависимый» субтип: самооценка сильно завязана на партнёре.`;
+  }
+  if(typeKey==='avoidant'){
+    if(subtype==='Отвергающий-избегающий')
+      return`Сочетание высокого избегания (${AVO.toFixed(1)}) и приоритета достижений (${REL.toFixed(1)}) — субтип «отвергающий-избегающий»: отношения сознательно депrioritized.`;
+    if(subtype==='Дистанцированный')
+      return`Высокий дискомфорт от близости (${DIS.toFixed(1)}) плюс избегание (${AVO.toFixed(1)}) — субтип «дистанцированный»: дистанция ощущается как естественное и комфортное состояние.`;
+  }
+  if(typeKey==='fearful'){
+    if(subtype==='Дезорганизованный')
+      return`Экстремальное сочетание: тревожность ${ANX.toFixed(1)} и избегание ${AVO.toFixed(1)} одновременно. Это «дезорганизованный» паттерн — наиболее противоречивый и внутренне интенсивный.`;
+    if(subtype==='Амбивалентный')
+      return`Тревожность (${ANX.toFixed(1)}) и избегание (${AVO.toFixed(1)}) почти равны — «амбивалентный» субтип: ни близость, ни дистанция не ощущаются как безопасные.`;
+  }
+  if(typeKey==='secure'){
+    if(subtype==='Стабильно-надёжный')
+      return`«Стабильно-надёжный» — самый ресурсный субтип. Очень низкие тревога и избегание при высокой уверенности означают, что близость воспринимается как естественное и безопасное состояние.`;
+    if(subtype==='Надёжный с ресурсом')
+      return`«Надёжный с ресурсом» — высокая уверенность (${s.SEC.toFixed(1)}) без выраженной потребности в одобрении и поглощённости. Ты стабилен(-на) и не нуждаешься в постоянных подтверждениях.`;
+  }
+  return null;
+}
+
+/* --- Сборщик всего текста --- */
+function buildPersonalText(typeKey,scores,typePct,clarity,subtype){
+  const parts=[
+    blockA(typeKey,scores),
+    blockB(typeKey,scores),
+    blockC(scores),
+    blockD(scores),
+    blockE(typeKey,scores),
+    blockF(scores),
+    blockG(scores),
+    blockH(clarity,typePct),
+    blockI(typeKey,subtype,scores),
+  ].filter(Boolean);
+  return parts.join(' ');
+}
+
+/* ── Инсайты ── */
+function buildInsights(typeKey,s,typePct,clarity){
+  const {ANX,AVO,SEC,APP,PRE,DIS,REL}=s;
+  const ins=[];
+
+  // Числовые по шкалам
+  if(ANX>=4.3)ins.push({icon:'🌊',t:`Тревожность ${ANX.toFixed(1)}/5 — очень высокая. Постоянное ожидание потери изматывает даже без реальных угроз.`});
+  else if(ANX>=3.5)ins.push({icon:'🌊',t:`Тревожность ${ANX.toFixed(1)}/5 — заметна. Страх отвержения регулярно влияет на реакции в отношениях.`});
+  else if(ANX<2.0)ins.push({icon:'🌿',t:`Тревожность низкая — ${ANX.toFixed(1)}/5. Ты редко сомневаешься в партнёре без реальной причины.`});
+
+  if(AVO>=4.3)ins.push({icon:'🏔',t:`Избегание ${AVO.toFixed(1)}/5 — очень высокое. Эмоциональная дистанция стала привычным защитным состоянием.`});
+  else if(AVO>=3.5)ins.push({icon:'🏔',t:`Избегание ${AVO.toFixed(1)}/5 — выражено. Ты часто сдерживаешь близость, даже когда хочется открыться.`});
+
+  if(SEC>=4.4)ins.push({icon:'⚓',t:`Уверенность ${SEC.toFixed(1)}/5 — сильный внутренний ресурс: ты умеешь опираться на людей, не теряя себя.`});
+  else if(SEC<2.3)ins.push({icon:'🪞',t:`Уверенность всего ${SEC.toFixed(1)}/5 — тебе трудно верить, что партнёр останется рядом. Это питает тревогу или избегание.`});
+
+  if(APP>=4.2)ins.push({icon:'🎭',t:`Потребность в одобрении ${APP.toFixed(1)}/5 — ты очень чутко считываешь реакции и болезненно воспринимаешь критику.`});
+
+  if(PRE>=4.0)ins.push({icon:'🌀',t:`Поглощённость ${PRE.toFixed(1)}/5 — мысли об отношениях занимают много места и мешают другим сферам.`});
+
+  if(DIS>=4.0)ins.push({icon:'🚪',t:`Дискомфорт от близости ${DIS.toFixed(1)}/5 — открытость пугает даже с теми, кому доверяешь.`});
+
+  if(REL>=4.0)ins.push({icon:'🏆',t:`Вторичность отношений ${REL.toFixed(1)}/5 — достижения в приоритете. Возможно, это защита от уязвимости.`});
+
+  // Комбинаторные
+  if(ANX>=3.5&&AVO>=3.5)ins.push({icon:'⚡',t:`Одновременно высокие тревожность и избегание — классический дезорганизованный паттерн: тянет к близости, но она же пугает.`});
+  if(ANX>=3.5&&SEC>=3.8&&typeKey!=='secure')ins.push({icon:'🌤',t:`Тревожность высокая, но уверенность тоже есть (${SEC.toFixed(1)}) — это рычаг для изменений: ресурс уже внутри.`});
+  if(AVO>=3.5&&REL>=3.5)ins.push({icon:'🧩',t:`Избегание + приоритет достижений — работа и цели стали безопасной зоной вместо близких отношений.`});
+  if(PRE>=4&&ANX>=4)ins.push({icon:'🌀',t:`Поглощённость + высокая тревога — навязчивые тревожные мысли об отношениях. Это изматывает изнутри.`});
+  if(APP>=4&&AVO>=3.5)ins.push({icon:'🔀',t:`Нужно одобрение + высокое избегание: хочется принятия, но страшно его не заслужить.`});
+
+  // Пограничный профиль
+  const sorted=Object.entries(typePct).sort((a,b)=>b[1]-a[1]);
+  if(sorted[0][1]-sorted[1][1]<12){
+    const nms={secure:'надёжному',anxious:'тревожному',avoidant:'избегающему',fearful:'тревожно-избегающему'};
+    ins.push({icon:'🔀',t:`Профиль пограничный: ${sorted[0][1]}% к ${nms[sorted[0][0]]} и ${sorted[1][1]}% к ${nms[sorted[1][0]]} типу. Это частая ситуация — большинство людей между типами.`});
+  }
+
+  return ins.slice(0,6);
+}
+
+/* ── Рекомендации ── */
+function buildTips(typeKey,s){
+  const {ANX,AVO,SEC,APP,PRE,DIS,REL}=s;
+  const base={
+    secure:[
+      'Продолжай развивать осознанную коммуникацию — ты уже в ресурсе.',
+      'Твоя стабильность — опора для партнёра. Помогай ему чувствовать себя в безопасности.',
+    ],
+    anxious:[
+      'Когда тревога нарастает — сделай паузу: это реальный сигнал или старый страх?',
+      'Практикуй самоуспокоение (дыхание, заземление) прежде чем реагировать.',
+    ],
+    avoidant:[
+      'Раз в неделю поделись с партнёром чем-то личным — даже небольшим.',
+      'Замечай, когда уходишь в работу или телефон вместо разговора — это избегание близости.',
+    ],
+    fearful:[
+      'Начни с малого: один человек, которому доверяешь — один маленький шаг открытости.',
+      'Психотерапия особенно эффективна при тревожно-избегающем типе.',
+    ],
+  };
+  const tips=[...base[typeKey]];
+  if(APP>=4)tips.push('Практикуй самовалидацию: каждый день — одно, что ты сделал(-а) хорошо, независимо от чьей-то оценки.');
+  else if(APP>=3.5)tips.push('Замечай, когда меняешь поведение ради одобрения — это первый шаг к аутентичности.');
+  if(PRE>=4)tips.push('Установи «стоп-время» для мыслей об отношениях: 15 минут в день, потом — осознанное переключение.');
+  if(DIS>=4)tips.push('Телесный контакт как первый шаг к близости: объятие иногда безопаснее слов.');
+  if(ANX>=4&&typeKey==='anxious')tips.push('Дневник тревоги: триггер → мысль → реакция. Паттерн станет видимым и менее пугающим.');
+  if(SEC<2.5)tips.push('Вспоминай конкретные случаи, когда кто-то был рядом. Это противовес убеждению «мне не на кого рассчитывать».');
+  if(AVO>=4)tips.push('Попробуй удержать контакт на секунду дольше, чем хочется. Близость строится постепенно.');
+  if(REL>=4)tips.push('Запланируй время для партнёра как встречу в календаре — иначе отношения вытесняются работой.');
+  return tips.slice(0,4);
+}
+
+/* ═══════════════════════════════════════════════════════════
+   MAIN buildResult
+═══════════════════════════════════════════════════════════ */
+function buildResult(){
+  /* 1. Raw */
+  const scores={};SK.forEach(k=>scores[k]=rawAvg(k));
+  const {ANX,AVO,SEC,APP,PRE,DIS,REL}=scores;
+
+  /* 2. Нормализованный вектор (SEC инвертируем для расстояния) */
+  const userVec=[norm(ANX),norm(AVO),inv(norm(SEC)),norm(APP),norm(PRE),norm(DIS),norm(REL)];
+
+  /* 3. Расстояния */
+  const dists={};
+  Object.entries(TYPE_VECTORS).forEach(([k,v])=>dists[k]=weightedDist(userVec,v));
+
+  /* 4. Softmax → вероятности */
+  const probs=softmax(dists,1.8);
+  const typePct={};Object.keys(probs).forEach(k=>typePct[k]=Math.round(probs[k]*100));
+
+  /* 5. Победитель */
+  const typeKey=Object.keys(probs).reduce((a,b)=>probs[a]>probs[b]?a:b);
+  const T=TYPES[typeKey];
+
+  /* 6. Субтип */
+  const subtype=getSubtype(typeKey,scores);
+
+  /* 7. Чёткость */
+  const clarity=calcClarity(probs);
+
+  /* 8. Тексты */
+  const personalText=buildPersonalText(typeKey,scores,typePct,clarity,subtype);
+  const insights=buildInsights(typeKey,scores,typePct,clarity);
+  const tips=buildTips(typeKey,scores);
+
+  /* ──── РЕНДЕР ──── */
+  const emoEl=document.getElementById('r-emoji');
+  emoEl.textContent=T.emoji;
+  emoEl.style.background=`radial-gradient(circle at 35% 35%,${T.color}30,${T.color}10)`;
+  emoEl.style.border=`1.5px solid ${T.color}50`;
+  emoEl.style.boxShadow=`0 0 30px ${T.color}25`;
+
+  const tag=document.getElementById('r-tag');
+  tag.textContent='Твой тип привязанности';
+  tag.style.background=T.color+'18';tag.style.color=T.color;
+  tag.style.border=`1px solid ${T.color}30`;
+
+  document.getElementById('r-name').textContent=subtype;
+  document.getElementById('r-short').textContent=T.short;
+  document.getElementById('r-desc-title').textContent='Твой личный профиль';
+  document.getElementById('r-desc').textContent=personalText;
+
+  /* Шкалы + распределение */
+  const scEl=document.getElementById('r-scales');scEl.innerHTML='';
+
+  const tOrder=[['secure','Надёжный'],['anxious','Тревожный'],['avoidant','Избегающий'],['fearful','Тревожно-избегающий']];
+  scEl.innerHTML+=`<div style="margin-bottom:20px">
+    <div class="res-card-title" style="margin-bottom:10px">Распределение по типам</div>`+
+    tOrder.map(([k,lbl])=>{
+      const pv=typePct[k],c=TYPES[k].color,win=k===typeKey;
+      return`<div class="scale-row" style="margin-bottom:10px">
+        <div class="scale-head">
+          <span class="scale-name" style="${win?'font-weight:700':''}">${lbl}${win?' ✦':''}</span>
+          <span class="scale-val" style="color:${c}">${pv}%</span>
+        </div>
+        <div class="scale-track"><div class="scale-fill" style="width:${pv}%;background:${c}"></div></div>
+      </div>`;
+    }).join('')+`</div>`;
+
+  /* Чёткость + субтип */
+  scEl.innerHTML+=`<div style="margin-bottom:18px;padding:11px 13px;background:var(--surface2);border-radius:10px;font-size:12px;color:var(--muted);line-height:1.6">
+    Субтип: <strong style="color:var(--text)">${subtype}</strong><br>
+    Чёткость профиля: <strong style="color:var(--text)">${clarity.label}</strong> — ${Math.round(clarity.value*100)}%
+  </div>`;
+
+  /* 7 шкал */
+  scEl.innerHTML+=`<div class="res-card-title" style="margin-bottom:10px">Детальные шкалы</div>`;
+  SK.forEach(k=>{
+    const sc=SCALE[k],sv=scores[k];
+    const p=Math.round(((sv-1)/4)*100);
+    const lv=levelLabel(sv,sc.rev);
+    scEl.innerHTML+=`<div class="scale-row">
+      <div class="scale-head">
+        <span class="scale-name">${sc.label}</span>
+        <span class="scale-val" style="color:${sc.color}">${sv.toFixed(1)}<span class="scale-lv"> — ${lv}</span></span>
+      </div>
+      <div class="scale-track"><div class="scale-fill" style="width:${p}%;background:${sc.color}"></div></div>
+      <div class="scale-desc">${sc.desc}</div>
+    </div>`;
+  });
+
+  /* Инсайты */
+  const iw=document.getElementById('r-insights-wrap'),iel=document.getElementById('r-insights');
+  iel.innerHTML='';
+  if(insights.length){
+    iw.style.display='';
+    insights.forEach(({icon,t})=>{
+      iel.innerHTML+=`<div class="insight"><span class="insight-icon">${icon}</span><span class="insight-text">${t}</span></div>`;
+    });
+  }else iw.style.display='none';
+
+  /* Советы */
+  const tp=document.getElementById('r-tips');tp.innerHTML='';
+  tips.forEach((tip,i)=>{
+    tp.innerHTML+=`<div class="tip">
+      <span class="tip-n" style="background:${T.color}20;color:${T.color}">${i+1}</span>
+      <span class="tip-text">${tip}</span>
+    </div>`;
+  });
+
+  /* Telegram sendData */
+  if(tg){try{tg.sendData(JSON.stringify({type:typeKey,subtype,confidence:clarity.level,clarityPct:Math.round(clarity.value*100),typePct,scores:Object.fromEntries(SK.map(k=>[k,+scores[k].toFixed(2)]))}));}catch(e){}}
+
+  show('result');
+}
+
+function levelLabel(score,rev){
+  const s=rev?6-score:score;
+  if(s<1.8)return'Очень низкий';if(s<2.4)return'Низкий';
+  if(s<3.6)return'Средний';if(s<4.4)return'Высокий';return'Очень высокий';
+}
+
+function restart(){
+  h('medium');ANS.fill(null);cur=0;
+  if(tg?.BackButton){tg.BackButton.show();tg.BackButton.onClick(handleBack);}
+  render();show('quiz');
+}
+</script>
+</body>
+</html>
